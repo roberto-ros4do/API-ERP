@@ -49,7 +49,6 @@ def testEditarSaldoEntrada(banco):
     editarSaldo(
         'ENTRADA',
         200,
-        100000,
         cursor,
         conexao,
         'Roberto',
@@ -68,7 +67,6 @@ def testRetirarValorSuficiente(banco):
     editarSaldo(
         'RETIRADA',
             900, 
-        100000,
         cursor,
         conexao,
         'Roberto',
@@ -88,7 +86,6 @@ def testRetiradoValorInsuficiente(banco):
         editarSaldo(
             'RETIRADA',
              1200, 
-            100000,
             cursor,
             conexao,
             'Roberto',
@@ -101,7 +98,6 @@ def testValorNegativo(banco):
             editarSaldo(
                 'RETIRADA',
                  -1200, 
-                100000,
                 cursor,
                 conexao,
                 'Roberto',
@@ -115,7 +111,6 @@ def testValorInvalido(banco):
         editarSaldo(
             'RETIRADA',
             "VALOR INVÁLIDO", 
-            100000,
             cursor,
             conexao,
             'Roberto',
@@ -129,7 +124,6 @@ def testCargoSemPermissao(banco):
         editarSaldo(
             'RETIRADA',
             50000, 
-            100000,
             cursor,
             conexao,
             'Roberto',
@@ -143,7 +137,6 @@ def testOperacaoInvalida(banco):
             editarSaldo(
                 'OPERAÇÃO INVÁLIDA',
                 50000, 
-                100000,
                 cursor,
                 conexao,
                 'Roberto',
@@ -168,7 +161,6 @@ def testEntradaValorNegativo(banco):
         editarSaldo(
             'ENTRADA',
             -200,
-            100000,
             cursor,
             conexao,
             'Roberto',
@@ -181,7 +173,6 @@ def testEntradaValorInvalido(banco):
         editarSaldo(
             'ENTRADA',
             "VALOR INVÁLIDO",
-            100000,
             cursor,
             conexao,
             'Roberto',
@@ -202,7 +193,6 @@ def testEditarSaldoValorDecimal(banco, op, valor, saldoFinal, valorHistorico):
     editarSaldo(
         op,
         valor,
-        100000,
         cursor,
         conexao,
         'Roberto',
@@ -221,7 +211,6 @@ def testRetirarValorIgualAoSaldo(banco):
     editarSaldo(
         'RETIRADA',
         1000,
-        100000,
         cursor,
         conexao,
         'Roberto',
@@ -249,7 +238,6 @@ def testEditarSaldoComErroNaoAlteraBanco(banco, op, valor):
         editarSaldo(
             op,
             valor,
-            100000,
             cursor,
             conexao,
             'Roberto',
@@ -265,8 +253,8 @@ def testEditarSaldoComErroNaoAlteraBanco(banco, op, valor):
 def testEditarSaldoVariasOperacoes(banco):
     conexao, cursor = banco
 
-    editarSaldo('ENTRADA', 500, verificarSaldo(cursor), cursor, conexao, 'Roberto', 'ADMINISTRADOR')
-    editarSaldo('RETIRADA', 200, verificarSaldo(cursor), cursor, conexao, 'Maria', 'FINANCEIRO')
+    editarSaldo('ENTRADA', 500, cursor, conexao, 'Roberto', 'ADMINISTRADOR')
+    editarSaldo('RETIRADA', 200, cursor, conexao, 'Maria', 'FINANCEIRO')
 
     saldo = verificarSaldo(cursor)
     historico = consultaHistSaldo(cursor)
@@ -285,7 +273,6 @@ def testEditarSaldoCargosPermitidos(banco, cargo):
     editarSaldo(
         'ENTRADA',
         100,
-        100000,
         cursor,
         conexao,
         'Roberto',
@@ -305,7 +292,6 @@ def testEditarSaldoCargosSemPermissao(banco, cargo):
         editarSaldo(
             'ENTRADA',
             100,
-            100000,
             cursor,
             conexao,
             'Roberto',
@@ -313,3 +299,42 @@ def testEditarSaldoCargosSemPermissao(banco, cargo):
         )
 
     assert verificarSaldo(cursor) == 100000
+
+# ---------------------------------------------------------------------------
+# editarSaldo lê o saldo atual do banco
+# ---------------------------------------------------------------------------
+
+def testRetiradaUsaSaldoAtualizadoDepoisDeEntrada(banco):
+    conexao, cursor = banco
+
+    editarSaldo('ENTRADA', 500, cursor, conexao, 'Roberto', 'ADMINISTRADOR')
+
+    #1200 é maior que o saldo inicial (1000), mas menor que o atual (1500)
+    editarSaldo('RETIRADA', 1200, cursor, conexao, 'Maria', 'FINANCEIRO')
+
+    assert verificarSaldo(cursor) == 30000
+
+
+def testRetiradaUsaSaldoAtualizadoDepoisDeRetirada(banco):
+    conexao, cursor = banco
+
+    editarSaldo('RETIRADA', 900, cursor, conexao, 'Roberto', 'ADMINISTRADOR')
+
+    #sobram 100; antes, quem chamasse com o saldo antigo (1000) conseguiria retirar 200
+    with pytest.raises(ValueError, match='SALDO INSUFICIENTE PARA RETIRADA!'):
+        editarSaldo('RETIRADA', 200, cursor, conexao, 'Maria', 'FINANCEIRO')
+
+    assert verificarSaldo(cursor) == 10000
+
+
+def testRetiradaComSaldoAlteradoForaDaFuncao(banco):
+    conexao, cursor = banco
+
+    #simula outra pessoa zerando o saldo entre a tela abrir e a retirada
+    cursor.execute("UPDATE saldo SET valor = 0 WHERE id = 1")
+    conexao.commit()
+
+    with pytest.raises(ValueError, match='SALDO INSUFICIENTE PARA RETIRADA!'):
+        editarSaldo('RETIRADA', 10, cursor, conexao, 'Roberto', 'ADMINISTRADOR')
+
+    assert verificarSaldo(cursor) == 0
