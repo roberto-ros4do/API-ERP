@@ -4,13 +4,13 @@ import servicos.erros as er
 '''
 Todos os erros sãno de Exception, mas a API trata primeiro os mais específicos, depois os mais gerais.
 Value Error e permission error ja possuem handlers, logo é ele que responde, já outros erros
-como keyerror, typeerror, etc, não possuem handlers, logo caem no handler de Exception, que retorna 500. 
+como key error, typeerror, etc, não possuem handlers, logo caem no handler de Exception, que retorna 500. 
 '''
 
 def registrarErros(app):
     @app.exception_handler(ValueError)
     def value_error_handler(request, exc):
-        if isinstance(exc, er.NaoEncontradoError):
+        if isinstance(exc, er.NaoEncontradoError): #verifica se o erro é uma instancia de NãoEncontradoError, se for, retorna 404, caso não seja, cai no else e retorna 400
             return JSONResponse(
                 status_code=404,
                 content={"details": str(exc)},
